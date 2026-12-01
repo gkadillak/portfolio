@@ -12,7 +12,8 @@ const work = (await getCollection("work")).sort((a, b) =>
 const writing = (await getCollection("writing")).sort(
   (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf(),
 );
-const span = `${work.at(-1)!.data.year} / ${work[0].data.year}`;
+const span =
+  work?.length > 0 ? `${work.at(-1)!.data.year} / ${work[0].data.year}` : null;
 ---
 <Base title={`${site.name} — ${site.role}`} active="home">
   <section class="hero wrap">
