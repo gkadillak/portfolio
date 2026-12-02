@@ -1,0 +1,483 @@
+---
+/* ⌘K / Ctrl+K search palette. The header button opens it too, for touch and
+   for anyone who doesn't know the shortcut. Articles come from /search.json,
+   fetched once on first open. */
+---
+
+<button type="button" class="search-trigger mono" aria-haspopup="dialog" title="Search articles">
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+      <circle cx="11" cy="11" r="6.5"></circle>
+      <path d="m16 16 4.5 4.5"></path>
+    </g>
+  </svg>
+  <span class="label">Search</span>
+  <kbd class="hint" data-shortcut>Ctrl K</kbd>
+</button>
+
+<dialog class="search" aria-label="Search articles">
+  <div class="field">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+        <circle cx="11" cy="11" r="6.5"></circle>
+        <path d="m16 16 4.5 4.5"></path>
+      </g>
+    </svg>
+    <input
+      type="search"
+      placeholder="Search articles…"
+      autocomplete="off"
+      spellcheck="false"
+      role="combobox"
+      aria-expanded="true"
+      aria-controls="search-results"
+      aria-autocomplete="list"
+    />
+    <kbd class="esc mono">Esc</kbd>
+  </div>
+  <ul id="search-results" class="results" role="listbox" aria-label="Articles"></ul>
+  <p class="status mono mono-dim" aria-live="polite"></p>
+  <footer class="mono mono-dim">
+    <span><kbd>↑</kbd><kbd>↓</kbd> navigate</span>
+    <span><kbd>↵</kbd> open</span>
+    <span><kbd>esc</kbd> close</span>
+  </footer>
+</dialog>
+
+<script>
+  type Article = {
+    href: string;
+    title: string;
+    kicker: string;
+    date: string;
+    color: string;
+    dek: string;
+    lede: string;
+    body: string;
+  };
+
+  const trigger = document.querySelector<HTMLButtonElement>(".search-trigger");
+  const dialog = document.querySelector<HTMLDialogElement>("dialog.search");
+  const input = dialog?.querySelector("input");
+  const list = dialog?.querySelector<HTMLUListElement>(".results");
+  const status = dialog?.querySelector<HTMLParagraphElement>(".status");
+
+  const isMac = /Mac|iPhone|iPad/.test(navigator.userAgent);
+  const shortcut = document.querySelector("[data-shortcut]");
+  if (shortcut) shortcut.textContent = isMac ? "⌘K" : "Ctrl K";
+
+  let index: Promise<Article[]> | null = null;
+  const load = () => {
+    index ??= fetch("/search.json")
+      .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+      .catch(() => {
+        index = null; // let the next open retry
+        return [];
+      });
+    return index;
+  };
+
+  let hits: Article[] = [];
+  let active = 0;
+  let lastPointer = { x: Number.NaN, y: Number.NaN };
+
+  const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+  /** Text with every term wrapped in <mark>, built without innerHTML. */
+  const highlight = (text: string, terms: string[]) => {
+    const frag = document.createDocumentFragment();
+    if (!terms.length) {
+      frag.append(text);
+      return frag;
+    }
+    const re = new RegExp(`(${terms.map(escapeRe).join("|")})`, "gi");
+    text.split(re).forEach((part, i) => {
+      if (i % 2) {
+        const mark = document.createElement("mark");
+        mark.textContent = part;
+        frag.append(mark);
+      } else if (part) {
+        frag.append(part);
+      }
+    });
+    return frag;
+  };
+
+  /** ~140 chars of body around the first term that only the body matched. */
+  const excerpt = (body: string, term: string) => {
+    const at = body.toLowerCase().indexOf(term);
+    let start = Math.max(0, at - 50);
+    let end = Math.min(body.length, at + term.length + 90);
+    // Snap to word boundaries so the excerpt doesn't open or close mid-word.
+    if (start > 0) start = body.indexOf(" ", start) + 1 || start;
+    if (start > at) start = at;
+    if (end < body.length) end = body.lastIndexOf(" ", end) || end;
+    if (end < at + term.length) end = at + term.length;
+    return `${start > 0 ? "…" : ""}${body.slice(start, end).trim()}${end < body.length ? "…" : ""}`;
+  };
+
+  const search = (articles: Article[], query: string) => {
+    const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
+    if (!terms.length) return { terms, hits: articles };
+    const scored = articles
+      .map((a, order) => {
+        const title = a.title.toLowerCase();
+        const meta = `${a.kicker} ${a.date}`.toLowerCase();
+        const summary = `${a.dek} ${a.lede}`.toLowerCase();
+        const body = a.body.toLowerCase();
+        let score = 0;
+        for (const t of terms) {
+          if (title.includes(t)) score += 10;
+          else if (summary.includes(t)) score += 4;
+          else if (meta.includes(t)) score += 3;
+          else if (body.includes(t)) score += 1;
+          else return null; // every term must match somewhere
+        }
+        return { a, score, order };
+      })
+      .filter((x) => x !== null)
+      .sort((x, y) => y.score - x.score || x.order - y.order);
+    return { terms, hits: scored.map((x) => x.a) };
+  };
+
+  const setActive = (i: number) => {
+    if (!list || !input) return;
+    active = i;
+    list.querySelectorAll("li").forEach((li, n) => {
+      li.setAttribute("aria-selected", String(n === i));
+    });
+    const current = list.children[i] as HTMLElement | undefined;
+    current?.scrollIntoView({ block: "nearest" });
+    if (current) input.setAttribute("aria-activedescendant", current.id);
+    else input.removeAttribute("aria-activedescendant");
+  };
+
+  const render = async () => {
+    if (!list || !input || !status) return;
+    const query = input.value.trim();
+    const articles = await load();
+    if (input.value.trim() !== query) return; // a newer keystroke won
+    const result = search(articles, query);
+    hits = result.hits;
+    const { terms } = result;
+
+    list.replaceChildren(
+      ...hits.map((a, i) => {
+        const li = document.createElement("li");
+        li.id = `search-hit-${i}`;
+        li.setAttribute("role", "option");
+        li.style.setProperty("--a", a.color);
+
+        const link = document.createElement("a");
+        link.href = a.href;
+        link.className = "hit";
+        link.tabIndex = -1;
+        link.addEventListener("mousemove", (e) => {
+          // Browsers fire synthetic mousemoves when the list scrolls under a
+          // resting cursor (e.g. after arrow keys call scrollIntoView). Only a
+          // pointer that actually moved should steal the selection.
+          if (e.screenX === lastPointer.x && e.screenY === lastPointer.y) return;
+          lastPointer = { x: e.screenX, y: e.screenY };
+          if (active !== i) setActive(i);
+        });
+
+        const kicker = document.createElement("span");
+        kicker.className = "mono mono-dim hit-kick";
+        const k = document.createElement("span");
+        k.className = "mono-a";
+        k.textContent = a.kicker;
+        kicker.append(k, ` · ${a.date}`);
+
+        const title = document.createElement("span");
+        title.className = "hit-title";
+        title.append(highlight(a.title, terms));
+
+        const summary = `${a.dek} ${a.lede}`.toLowerCase();
+        const bodyOnly = terms.find(
+          (t) => !a.title.toLowerCase().includes(t) && !summary.includes(t),
+        );
+        const snip = document.createElement("span");
+        snip.className = "hit-snip";
+        snip.append(
+          highlight(bodyOnly && a.body.toLowerCase().includes(bodyOnly) ? excerpt(a.body, bodyOnly) : a.dek, terms),
+        );
+
+        link.append(kicker, title, snip);
+        li.append(link);
+        return li;
+      }),
+    );
+
+    status.textContent = hits.length
+      ? query
+        ? `${hits.length} ${hits.length === 1 ? "article" : "articles"}`
+        : "All articles — most recent first"
+      : articles.length
+        ? `No articles match “${query}”`
+        : "Couldn't load articles";
+    setActive(0);
+  };
+
+  const open = () => {
+    if (!dialog || !input || dialog.open) return;
+    dialog.showModal();
+    input.focus();
+    input.select();
+    render();
+  };
+
+  const close = () => dialog?.open && dialog.close();
+
+  trigger?.addEventListener("click", open);
+  trigger?.addEventListener("pointerenter", load, { once: true });
+
+  document.addEventListener("keydown", (e) => {
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      dialog?.open ? close() : open();
+    }
+  });
+
+  input?.addEventListener("input", render);
+  input?.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      if (!hits.length) return;
+      const step = e.key === "ArrowDown" ? 1 : -1;
+      setActive((active + step + hits.length) % hits.length);
+    } else if (e.key === "Enter" && !e.isComposing) {
+      e.preventDefault();
+      const hit = hits[active];
+      if (!hit) return;
+      if (e.metaKey || e.ctrlKey) window.open(hit.href, "_blank");
+      else window.location.href = hit.href;
+    }
+  });
+
+  // Click on the backdrop (the dialog element itself, outside its content) closes.
+  dialog?.addEventListener("click", (e) => {
+    if (e.target === dialog) close();
+  });
+
+  dialog?.addEventListener("close", () => {
+    if (input) input.value = "";
+    trigger?.focus({ preventScroll: true });
+  });
+</script>
+
+<style>
+  .search-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 6px 5px 10px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--r-pill);
+    background: var(--surface-2);
+    cursor: pointer;
+    transition:
+      border-color var(--dur) var(--ease-out),
+      color var(--dur) var(--ease-out);
+  }
+
+  .search-trigger:hover {
+    border-color: var(--fg2);
+    color: var(--fg1);
+  }
+
+  .search-trigger svg {
+    width: 13px;
+    height: 13px;
+  }
+
+  kbd {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    padding: 2px 6px;
+    border: 1px solid var(--border);
+    border-radius: var(--r-xs);
+    background: var(--bg);
+    color: var(--fg3);
+  }
+
+  .search-trigger .hint {
+    border-radius: var(--r-pill);
+  }
+
+  @media (max-width: 640px) {
+    .search-trigger {
+      padding: 5px 8px;
+    }
+
+    .search-trigger .label,
+    .search-trigger .hint {
+      display: none;
+    }
+  }
+
+  /* palette */
+  .search {
+    width: min(640px, calc(100vw - 32px));
+    max-height: min(560px, calc(100dvh - 24vh));
+    margin: 12vh auto auto;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--r-lg);
+    background: var(--surface);
+    color: var(--fg1);
+    box-shadow: var(--shadow-lg);
+    overflow: hidden;
+  }
+
+  .search[open] {
+    display: flex;
+    flex-direction: column;
+    animation: rise var(--dur) var(--ease-out);
+  }
+
+  .search::backdrop {
+    background: color-mix(in srgb, var(--ink-950) 45%, transparent);
+    backdrop-filter: blur(3px);
+  }
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(-8px) scale(0.98);
+    }
+  }
+
+  :global(html:has(dialog.search[open])) {
+    overflow: hidden;
+  }
+
+  .field {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 18px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .field svg {
+    width: 20px;
+    height: 20px;
+    flex: 0 0 auto;
+    color: var(--fg3);
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--fg1);
+    font-family: var(--font-display);
+    font-size: 22px;
+    letter-spacing: -0.015em;
+  }
+
+  input::placeholder {
+    color: var(--fg3);
+  }
+
+  input::-webkit-search-cancel-button {
+    display: none;
+  }
+
+  .results {
+    flex: 1;
+    overflow-y: auto;
+    margin: 0;
+    padding: 8px;
+    list-style: none;
+  }
+
+  .results:empty {
+    display: none;
+  }
+
+  .results :global(.hit) {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 14px 16px;
+    border-radius: var(--r-md);
+    border-left: 3px solid transparent;
+    text-decoration: none;
+  }
+
+  .results :global([aria-selected="true"] .hit) {
+    background: var(--bg-band);
+    border-left-color: var(--a);
+  }
+
+  .results :global(.hit-kick) {
+    font-size: 10px;
+  }
+
+  .results :global(.mono-a) {
+    color: var(--a);
+    font-weight: 600;
+  }
+
+  .results :global(.hit-title) {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 19px;
+    letter-spacing: -0.02em;
+    color: var(--fg1);
+  }
+
+  .results :global([aria-selected="true"] .hit-title) {
+    color: var(--primary);
+  }
+
+  .results :global(.hit-snip) {
+    font-family: var(--font-serif);
+    font-size: 15px;
+    line-height: 1.5;
+    color: var(--fg2);
+  }
+
+  .results :global(mark) {
+    background: var(--citron);
+    color: var(--ink-950);
+    border-radius: 2px;
+    padding-inline: 1px;
+  }
+
+  .status {
+    margin: 0;
+    padding: 14px 24px;
+  }
+
+  .status:empty {
+    display: none;
+  }
+
+  .results:not(:empty) + .status {
+    padding-block: 4px 10px;
+  }
+
+  footer {
+    display: flex;
+    gap: 18px;
+    padding: 12px 20px;
+    border-top: 1px solid var(--border);
+    background: var(--surface-2);
+    font-size: 10px;
+  }
+
+  footer kbd {
+    margin-right: 3px;
+  }
+
+  @media (max-width: 640px) {
+    footer {
+      display: none;
+    }
+  }
+</style>
