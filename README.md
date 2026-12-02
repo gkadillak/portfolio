@@ -7,7 +7,7 @@ Static Astro site. Built on the **Lumen — Electric Editorial** design system: 
 ```bash
 npm install
 npm run dev      # http://localhost:4321
-npm run build    # → dist/ (fully static, no JS shipped)
+npm run build    # → dist/ (fully static; the only JS is the night-mode toggle)
 npm run preview
 ```
 
@@ -46,6 +46,7 @@ These go through `astro:assets`, so they're hashed, resized and served as optimi
 
 - **Tokens** — `public/styles/colors_and_type.css`, linked from `src/layouts/Base.astro`. Don't hard-code colour or type; use `var(--*)`.
 - **Accent colours** — one per item (`blue`, `cyan`, `coral`, `ink`), set in frontmatter. `accentVars()` in `src/data/site.ts` pushes it onto the element as `--a`, so scoped CSS reads the category colour without prop-drilling.
+- **Night mode** — `:root[data-theme="dark"]` in `colors_and_type.css` overrides the semantic tokens only. Use semantic tokens (`--fg1`, `--bg`, `--border`, …) rather than raw `--ink-*` steps so new UI flips automatically. The theme is set before paint by an inline script in `Base.astro` (saved choice, else OS preference); the toggle lives in the header (`src/components/ThemeToggle.astro`).
 - **Global chrome + prose** — `src/styles/global.css`.
 - **Site facts** (name, email, links, hero lines) — `src/data/site.ts`.
 

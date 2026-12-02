@@ -75,6 +75,7 @@
 	--fg1: var(--ink-950); /* primary text / headings */
 	--fg2: var(--ink-500); /* secondary text */
 	--fg3: var(--ink-400); /* muted / captions */
+	--fg-prose: var(--ink-800); /* long-form body copy */
 	--fg-invert: #f3f6ff; /* text on dark / blue */
 
 	--border: var(--ink-200);
@@ -87,6 +88,9 @@
 	--link: var(--blue-600);
 
 	--focus-ring: var(--blue-400);
+
+	/* neutral category accent (the "ink" accent) */
+	--accent-neutral: var(--ink-800);
 
 	/* ----------------------------------------------------------------------
      SEMANTIC — status
@@ -185,6 +189,41 @@
 }
 
 /* =========================================================================
+   NIGHT MODE — semantic overrides only. The raw palette above never changes;
+   set by data-theme="dark" on <html> (see src/layouts/Base.astro).
+   ========================================================================= */
+:root[data-theme="dark"] {
+	color-scheme: dark;
+
+	--bg: var(--ink-950);
+	--bg-band: var(--ink-900);
+	--surface: var(--ink-900);
+	--surface-2: var(--ink-800);
+
+	--fg1: var(--ink-100);
+	--fg2: var(--ink-300);
+	--fg3: var(--ink-400);
+	--fg-prose: var(--ink-200);
+
+	--border: var(--ink-700);
+	--border-strong: var(--ink-600);
+
+	--primary: var(--blue-400);
+	--primary-hover: var(--blue-300);
+	--primary-press: var(--blue-200);
+	--primary-tint: var(--blue-950);
+	--link: var(--blue-400);
+	--focus-ring: var(--blue-300);
+
+	--accent-neutral: var(--ink-200);
+
+	--shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
+	--shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.4), 0 1px 2px rgba(0, 0, 0, 0.3);
+	--shadow-md: 0 4px 14px rgba(0, 0, 0, 0.45);
+	--shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+
+/* =========================================================================
    SEMANTIC ELEMENT STYLES — opt-in helper classes
    Use these as a reference; map to your own components as needed.
    ========================================================================= */
@@ -260,7 +299,7 @@ p,
 	font-size: 1.1875rem; /* 19px */
 	font-weight: var(--w-regular);
 	line-height: var(--lh-relaxed);
-	color: var(--ink-800);
+	color: var(--fg-prose);
 }
 
 .lumen-mono,
@@ -268,7 +307,7 @@ code,
 kbd {
 	font-family: var(--font-mono);
 	font-size: var(--t-body-sm);
-	color: var(--ink-800);
+	color: var(--fg-prose);
 }
 
 .lumen-caption {

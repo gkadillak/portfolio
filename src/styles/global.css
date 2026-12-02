@@ -124,7 +124,7 @@ a:hover {
 /* long-form prose — the deliberate serif gear-change */
 .prose {
   font-family: var(--font-serif);
-  color: var(--ink-800);
+  color: var(--fg-prose);
 }
 .prose > * {
   max-width: var(--measure);
@@ -140,7 +140,7 @@ a:hover {
   font-weight: 700;
   font-size: 30px;
   letter-spacing: -0.025em;
-  color: var(--ink-950);
+  color: var(--fg1);
   margin: 44px auto 16px;
 }
 .prose a {
@@ -173,13 +173,13 @@ a:hover {
   font-size: 28px;
   line-height: 1.22;
   letter-spacing: -0.02em;
-  color: var(--ink-950);
+  color: var(--fg1);
   margin: 0;
 }
 .prose--lead > p:first-of-type {
   font-size: 22px;
   line-height: 1.55;
-  color: var(--ink-900);
+  color: var(--fg1);
   font-weight: 500;
   margin-bottom: 36px;
 }
