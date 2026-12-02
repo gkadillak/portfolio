@@ -1,5 +1,6 @@
 ---
 import { site } from "../data/site";
+import SearchPalette from "./SearchPalette.astro";
 import Spark from "./Spark.astro";
 import ThemeToggle from "./ThemeToggle.astro";
 
@@ -31,6 +32,7 @@ const nav = [
         ))
       }
       <a href={`mailto:${site.email}`} class="mono">Email</a>
+      <SearchPalette />
       <ThemeToggle />
     </nav>
   </div>
