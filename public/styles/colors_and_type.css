@@ -92,6 +92,9 @@
 	/* neutral category accent (the "ink" accent) */
 	--accent-neutral: var(--ink-800);
 
+	/* sticky header — translucent page colour behind a blur */
+	--header-bg: color-mix(in srgb, var(--bg) 82%, transparent);
+
 	/* ----------------------------------------------------------------------
      SEMANTIC — status
      ---------------------------------------------------------------------- */
@@ -216,6 +219,9 @@
 	--focus-ring: var(--blue-300);
 
 	--accent-neutral: var(--ink-200);
+
+	/* light text bleeds through far more on dark, so keep the bar near-solid */
+	--header-bg: color-mix(in srgb, var(--bg) 96%, transparent);
 
 	--shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
 	--shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.4), 0 1px 2px rgba(0, 0, 0, 0.3);
