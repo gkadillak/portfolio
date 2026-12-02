@@ -35,7 +35,7 @@ export const accents: Record<
     grad: "linear-gradient(135deg,#FF7A5A,#D43320)",
   },
   ink: {
-    solid: "var(--ink-800)",
+    solid: "var(--accent-neutral)",
     ink: "#fff",
     grad: "linear-gradient(135deg,#2B3242,#0A0D16)",
   },

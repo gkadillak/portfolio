@@ -27,6 +27,20 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link rel="stylesheet" href="/styles/colors_and_type.css" />
 <link rel="alternate" type="application/rss+xml" title={site.name} href="/rss.xml" />
+<script is:inline>
+  // Set the theme before first paint so night mode never flashes light.
+  // A saved choice wins; otherwise follow the OS setting.
+  (() => {
+    let saved = null;
+    try {
+      saved = localStorage.getItem("theme");
+    } catch {}
+    const dark = saved
+      ? saved === "dark"
+      : matchMedia("(prefers-color-scheme: dark)").matches;
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+  })();
+</script>
 </head>
 <body>
 <SiteHeader active={active} />

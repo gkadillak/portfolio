@@ -1,0 +1,119 @@
+---
+/* Night-mode switch: sun (light) on the left, moon (dark) on the right, with
+   a thumb that slides under the active one. The initial theme is set before
+   paint by the inline script in Base.astro; this flips it and remembers it. */
+---
+
+<button
+  type="button"
+  class="theme-toggle"
+  role="switch"
+  aria-checked="false"
+  aria-label="Night mode"
+  title="Toggle night mode"
+>
+  <span class="thumb" aria-hidden="true"></span>
+  <svg class="icon sun" viewBox="0 0 24 24" aria-hidden="true">
+    <g
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2.4"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    >
+      <circle cx="12" cy="12" r="4"></circle>
+      <path
+        d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"
+      ></path>
+    </g>
+  </svg>
+  <svg class="icon moon" viewBox="0 0 24 24" aria-hidden="true">
+    <path
+      d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2.4"
+      stroke-linecap="round"
+      stroke-linejoin="round"></path>
+  </svg>
+</button>
+
+<script>
+  const root = document.documentElement;
+  const button = document.querySelector<HTMLButtonElement>(".theme-toggle");
+
+  const sync = () =>
+    button?.setAttribute("aria-checked", String(root.dataset.theme === "dark"));
+
+  sync();
+  button?.addEventListener("click", () => {
+    const next = root.dataset.theme === "dark" ? "light" : "dark";
+    root.dataset.theme = next;
+    try {
+      localStorage.setItem("theme", next);
+    } catch {}
+    sync();
+  });
+</script>
+
+<style>
+  .theme-toggle {
+    --slot: 18px;
+    --inset: 2px;
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0;
+    flex: 0 0 auto;
+    width: calc(var(--slot) * 2 + var(--inset) * 2 + 2px);
+    height: calc(var(--slot) + var(--inset) * 2 + 2px);
+    padding: var(--inset);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--r-pill);
+    background: var(--surface-2);
+    cursor: pointer;
+    transition: border-color var(--dur) var(--ease-out);
+  }
+
+  .theme-toggle:hover {
+    border-color: var(--fg2);
+  }
+
+  .thumb {
+    position: absolute;
+    top: var(--inset);
+    left: var(--inset);
+    width: var(--slot);
+    height: var(--slot);
+    border-radius: var(--r-pill);
+    background: var(--fg1);
+    transition: transform var(--dur-slow) var(--ease-out);
+  }
+
+  .icon {
+    position: relative;
+    width: var(--slot);
+    height: var(--slot);
+    padding: 4px;
+    color: var(--fg3);
+    transition: color var(--dur) var(--ease-out);
+  }
+
+  /* light: thumb under the sun */
+  .sun {
+    color: var(--bg);
+  }
+
+  /* dark: thumb slides under the moon */
+  :global(:root[data-theme="dark"]) .thumb {
+    transform: translateX(var(--slot));
+  }
+
+  :global(:root[data-theme="dark"]) .sun {
+    color: var(--fg3);
+  }
+
+  :global(:root[data-theme="dark"]) .moon {
+    color: var(--bg);
+  }
+</style>
